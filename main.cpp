@@ -1,49 +1,216 @@
+#include "Model/RubiksCube.h"
 #include "Model/RubiksCubeBitboard.h"
+#include "Solver/BFSSolver.h"
+#include "Solver/DFSSolver.h"
 #include "Solver/IDAAstarSolver.h"
-#include <iostream>
+#include "Solver/IDDFSSolver.h"
+#include "Solver/MoveUtil.h"
+
 #include <chrono>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
 
-int main() {
-    std::cout << "=============================================" << std::endl;
-    std::cout << "      KORF'S IDA* RUBIK'S CUBE SOLVER        " << std::endl;
-    std::cout << "=============================================" << std::endl;
-
-    // 1. Initialize our memory-optimized bitboard cube
-    RubiksCubeBitboard cube;
-    
-    // 2. Scramble the cube (Let's jumble it to simulate a scramble)
-    std::cout << "\nScrambling the cube..." << std::endl;
-    cube.r().u().f().rPrime().d2().bPrime().l().u2(); 
-    
-    std::cout << "Scrambled Cube State:";
-    cube.printCube();
-    std::cout << "Is the cube solved? " << (cube.isSolved() ? "Yes" : "No") << "\n" << std::endl;
-
-    // 3. Instantiate the IDA* Solver
-    IDAAstarSolver solver;
-
-    // 4. Time the search algorithm performance
-    auto startTime = std::chrono::high_resolution_clock::now();
-    
-    // Running the solver with a max threshold depth allowance of 15 moves
-    bool solved = solver.solve(cube, 15);
-    
-    auto endTime = std::chrono::high_resolution_clock::now();
-    std::chrono::duration<double> elapsed = endTime - startTime;
-
-    // 5. Output results
-    std::cout << "\n=============================================" << std::endl;
-    if (solved) {
-        std::cout << "SUCCESS! Cube solved in " << elapsed.count() << " seconds." << std::endl;
-        std::cout << "Moves Required (" << solver.solution_moves.size() << "): ";
-        for (const std::string& move : solver.solution_moves) {
-            std::cout << move << " ";
+static std::vector<std::string> parseMoves(const std::string& sequence) {
+    std::vector<std::string> moves;
+    std::istringstream iss(sequence);
+    std::string token;
+    while (iss >> token) {
+        for (const std::string& valid : MoveUtil::allMoves()) {
+            if (token == valid) {
+                moves.push_back(token);
+                break;
+            }
         }
-        std::cout << std::endl;
-    } else {
-        std::cout << "FAILED: Could not find a solution within the depth limits." << std::endl;
     }
-    std::cout << "=============================================" << std::endl;
+    return moves;
+}
 
-    return 0;
+static std::string jsonEscape(const std::string& s) {
+    std::string out;
+    for (char c : s) {
+        if (c == '"' || c == '\\') out.push_back('\\');
+        out.push_back(c);
+    }
+    return out;
+}
+
+static std::string buildJsonResponse(
+    bool verifiedSolved,
+    const std::string& algo,
+    const std::vector<std::string>& scrambleMoves,
+    const std::vector<std::string>& solutionMoves,
+    long long nodesExplored,
+    double elapsedMs,
+    const RubiksCubeBitboard& bitCube,
+    const RubiksCubeBitboard& verifyCube
+) {
+    std::ostringstream oss;
+    oss << "{"
+        << "\"solved\":" << (verifiedSolved ? "true" : "false") << ","
+        << "\"algorithm\":\"" << jsonEscape(algo) << "\","
+        << "\"scramble_moves\":[";
+    for (std::size_t i = 0; i < scrambleMoves.size(); ++i) {
+        if (i > 0) oss << ",";
+        oss << "\"" << jsonEscape(scrambleMoves[i]) << "\"";
+    }
+    oss << "],"
+        << "\"solution_moves\":[";
+    for (std::size_t i = 0; i < solutionMoves.size(); ++i) {
+        if (i > 0) oss << ",";
+        oss << "\"" << jsonEscape(solutionMoves[i]) << "\"";
+    }
+    oss << "],"
+        << "\"move_count\":" << solutionMoves.size() << ","
+        << "\"nodes_explored\":" << nodesExplored << ","
+        << "\"elapsed_ms\":" << elapsedMs << ","
+        << "\"bitboard_bytes\":" << sizeof(RubiksCubeBitboard) << ","
+        << "\"array_bytes\":" << sizeof(RubiksCube) << ","
+        << "\"scrambled_state\":\"" << bitCube.getStateString() << "\","
+        << "\"solved_state\":\"" << verifyCube.getStateString() << "\""
+        << "}";
+    return oss.str();
+}
+
+static std::string runSingleSolve(
+    IDAAstarSolver& idaSolver,
+    const std::string& algo,
+    const std::string& scrambleStr,
+    int maxDepth,
+    bool& outSolved
+) {
+    std::vector<std::string> scrambleMoves = parseMoves(scrambleStr);
+    RubiksCubeBitboard bitCube;
+    RubiksCube arrayCube;
+    for (const std::string& m : scrambleMoves) {
+        MoveUtil::applyMoveInPlace(bitCube, m);
+        MoveUtil::applyMoveInPlace(arrayCube, m);
+    }
+
+    bool solved = false;
+    std::vector<std::string> solutionMoves;
+    long long nodesExplored = 0;
+
+    auto startTime = std::chrono::high_resolution_clock::now();
+
+    if (algo == "bfs") {
+        BFSSolver solver;
+        solved = solver.solve(arrayCube, maxDepth);
+        solutionMoves = solver.solution_moves;
+        nodesExplored = solver.nodes_explored;
+    } else if (algo == "dfs") {
+        DFSSolver solver(maxDepth);
+        solved = solver.solve(arrayCube);
+        solutionMoves = solver.solution_moves;
+        nodesExplored = solver.nodes_explored;
+    } else if (algo == "iddfs") {
+        IDDFSSolver solver;
+        solved = solver.solve(arrayCube, maxDepth);
+        solutionMoves = solver.solution_moves;
+        nodesExplored = solver.nodes_explored;
+    } else {
+        solved = idaSolver.solve(bitCube, maxDepth);
+        solutionMoves = idaSolver.solution_moves;
+        nodesExplored = idaSolver.nodes_explored;
+    }
+
+    auto endTime = std::chrono::high_resolution_clock::now();
+    double elapsedMs = std::chrono::duration<double, std::milli>(endTime - startTime).count();
+
+    RubiksCubeBitboard verifyCube = bitCube;
+    for (const std::string& m : solutionMoves) {
+        MoveUtil::applyMoveInPlace(verifyCube, m);
+    }
+    outSolved = solved && verifyCube.isSolved();
+
+    return buildJsonResponse(
+        outSolved, algo, scrambleMoves, solutionMoves, nodesExplored, elapsedMs, bitCube, verifyCube
+    );
+}
+
+int main(int argc, char* argv[]) {
+    std::string algo = "idastar";
+    std::string scrambleStr = "R U F R' D2 B' L U2";
+    std::string pdbDir = "";
+    int maxDepth = 15;
+    bool jsonMode = false;
+    bool workerMode = false;
+
+    for (int i = 1; i < argc; ++i) {
+        std::string arg = argv[i];
+        if (arg == "--algo" && i + 1 < argc) {
+            algo = argv[++i];
+        } else if (arg == "--scramble" && i + 1 < argc) {
+            scrambleStr = argv[++i];
+        } else if (arg == "--max-depth" && i + 1 < argc) {
+            maxDepth = std::stoi(argv[++i]);
+        } else if (arg == "--pdb-dir" && i + 1 < argc) {
+            pdbDir = argv[++i];
+        } else if (arg == "--json") {
+            jsonMode = true;
+        } else if (arg == "--worker") {
+            workerMode = true;
+        }
+    }
+
+    if (workerMode) {
+        IDAAstarSolver idaSolver(pdbDir, true);
+        idaSolver.buildPatternDatabase();
+        std::cout << "{\"ready\":true,\"pdb_entries\":" << idaSolver.patternDatabaseSize() << "}" << std::endl;
+
+        std::string line;
+        while (std::getline(std::cin, line)) {
+            if (line.empty()) continue;
+            std::istringstream iss(line);
+            std::string reqAlgo;
+            int reqMaxDepth = 15;
+            if (!(iss >> reqAlgo >> reqMaxDepth)) {
+                std::cout << "{\"solved\":false,\"error\":\"Invalid worker request\"}" << std::endl;
+                continue;
+            }
+            std::string reqScramble;
+            std::getline(iss, reqScramble);
+            bool ok = false;
+            std::cout << runSingleSolve(idaSolver, reqAlgo, reqScramble, reqMaxDepth, ok) << std::endl;
+        }
+        return 0;
+    }
+
+    if (jsonMode) {
+        IDAAstarSolver idaSolver(pdbDir, true);
+        bool ok = false;
+        std::cout << runSingleSolve(idaSolver, algo, scrambleStr, maxDepth, ok) << std::endl;
+        return ok ? 0 : 1;
+    }
+
+    std::vector<std::string> scrambleMoves = parseMoves(scrambleStr);
+    RubiksCubeBitboard bitCube;
+    for (const std::string& m : scrambleMoves) {
+        MoveUtil::applyMoveInPlace(bitCube, m);
+    }
+
+    std::cout << "=============================================\n";
+    std::cout << "      KORF'S IDA* RUBIK'S CUBE SOLVER        \n";
+    std::cout << "=============================================\n";
+    std::cout << "\nAlgorithm: " << algo << " | Scramble (" << scrambleMoves.size() << "): " << scrambleStr << "\n";
+    bitCube.printCube();
+
+    IDAAstarSolver idaSolver(pdbDir, false);
+    bool verifiedSolved = false;
+    std::string rawJson = runSingleSolve(idaSolver, algo, scrambleStr, maxDepth, verifiedSolved);
+    (void)rawJson;
+
+    if (verifiedSolved) {
+        std::cout << "\nSUCCESS! Solved in " << idaSolver.solution_moves.size()
+                  << " moves (" << idaSolver.nodes_explored << " nodes explored).\n";
+        std::cout << "Memory Footprint: Bitboard=" << sizeof(RubiksCubeBitboard)
+                  << " bytes vs 3D Array=" << sizeof(RubiksCube) << " bytes\n";
+        std::cout << "Moves: ";
+        for (const std::string& m : idaSolver.solution_moves) std::cout << m << " ";
+        std::cout << "\n";
+    } else {
+        std::cout << "\nFAILED: Could not find a solution within depth limit " << maxDepth << ".\n";
+    }
+    return verifiedSolved ? 0 : 1;
 }

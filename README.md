@@ -1,38 +1,100 @@
-# Rubik's Cube Solver using Korf's IDA* Algorithm
+# Rubik's Cube Solver using Korf's IDA* Search
 
-An optimized, high-performance Rubik's Cube simulator and solver engine written in C++. The project demonstrates advanced object-oriented programming (OOP), customized space-efficient bitboard state-packing representations, standard graph searches, and an advanced heuristic search engine leveraging a precomputed pattern database.
+An object-oriented 3D Rubik's Cube simulator and multi-algorithm solver in **C++14**, paired with a **Node.js + Express** bridge and an interactive **3D CSS / 2D Net** web visualizer. The solver packs all 54 cube stickers into 4-bit nibbles (`32 bytes` per cube state vs. `54 bytes` for a 3D char array) and uses **Korf's Iterative Deepening A\* (IDA\*)** with 4-bit nibble-packed Corner and 6-Edge Pattern Databases to solve 13-move scrambles in under 3 seconds.
 
----
+## Live Demo
 
-## 🚀 Key Features & Architectural Milestones
+- **Live Web Visualizer:** *(Pending Docker deployment on Render — instructions below)*
 
-* **Memory Optimization via Nibble Arrays (Bitboards):** Reduced the standard memory requirement of a Rubik's Cube object by half. Instead of bulky 3D arrays or structs, individual piece configurations are tightly packed into custom 4-bit nibbles inside 64-bit unsigned integers (`uint64_t`), yielding ultra-fast bitwise manipulation and cache-friendly operations.
-* **Korf's IDA* Search Algorithm:** Integrated an Iterative Deepening A* (IDA*) solver utilizing an admissible and consistent corner-pattern database heuristic function to successfully locate optimal solution sequences.
-* **Heuristic Pattern Database:** Accelerates state evaluation by precomputing exact shortest-path move counts from target corner permutations using a reverse Breadth-First Search (BFS).
-* **Multi-Algorithm Portfolio:** Implemented basic simulation variants including foundational **BFS**, **DFS**, and **IDDFS** search algorithms alongside the flagship IDA* implementation to compare search space exploration behavior.
+## Application Preview
 
----
+![Rubik's Cube Solver 3D Visualizer](assets/rubiks_demo.png)
 
-## 📈 Performance Statistics
+## Features
 
-* **Standard Graph Approaches (BFS, DFS, IDDFS):** Achieved rapid execution times, resolving cubes jumbled up to 8 moves deep in **under 4 seconds**.
-* **Flagship Solver (IDA* with Pattern DB):** Successfully prunes vast sub-trees of the cube's $4.3 \times 10^{19}$ state-space, finding optimal solution metrics for cubes scrambled 13+ times in **under 10 seconds**.
+- **4-Bit Nibble Bitboard State (`RubiksCubeBitboard`):** Packs 54 facelets (values `0..5`) into 4 `uint64_t` integers (`32 bytes`), halving memory compared to the 54-byte `char[6][3][3]` array model (`RubiksCube`).
+- **Admissible 4-Bit Nibble Pattern Databases (`NibblePatternDB`):**
+  - **8-Corner PDB (depth 6):** Indexes all $8! \times 3^7 = 88,179,840$ corner states into a `42 MB` nibble array (`2` entries per byte) using 18 half-turn metric (HTM) moves.
+  - **6-Edge PDB (depth 6):** Indexes $P(12,6) \times 2^6 = 42,577,920$ edge states into a `20.3 MB` nibble array.
+  - Combines $h(s) = \max(h_{\text{corner}}(s), h_{\text{edge6}}(s))$ with same-face and canonical opposite-face pruning.
+- **Multi-Algorithm Suite:** Includes **IDA\***, **IDDFS**, **BFS**, and **DFS** solvers with node exploration counters and move verification.
+- **Interactive 3D Cube & 2D Net Visualizer:** Drag-to-orbit 3D CSS cube, 2D unfolded net toggle, manual face-turn keypad, scramble depth slider (`1–13`), step-by-step solution playback, and real C++ solve telemetry.
 
----
-
-## 📁 Repository Structure
+## Architecture
 
 ```text
-RubiksCubeSolver/
+Browser UI (public/index.html, app.js)
+   │  Scramble / Solve / Step-by-Step Playback
+   ▼
+Express API Bridge (server/server.js)
+   │  Manages persistent C++ worker (--worker --pdb-dir .pdb_cache)
+   ▼
+Compiled C++ Solver (rubiks_solver / rubiks_solver.exe)
+   ├── RubiksCubeBitboard (32B 4-bit nibble representation)
+   ├── RubiksCube (54B 3D char array representation)
+   └── Solvers: IDAAstarSolver (4-bit Nibble PDB), IDDFSSolver, BFSSolver, DFSSolver
+```
+
+## Verified Benchmarks
+
+- **8-move scramble (`IDA*`):** `0.00 ms` (`118` nodes explored, `8` moves)
+- **13-move scramble (`IDA*`):** `2.76s – 2.91s` (`2759.46 ms` via API worker, `2912.2 ms` standalone C++ test)
+- **5-move scramble (`BFS` & `IDDFS`):** Verified optimal solutions
+
+## Project Structure
+
+```text
+rubiks-cube-solver/
 ├── Model/
-│   ├── RubiksCube.h            # Base class defining core abstract cube state/moves
-│   ├── RubiksCube.cpp          # Basic mechanical behaviors & base structural components
-│   ├── RubiksCube3dArray.cpp   # Naive state representation using a standard 3D array
-│   └── RubiksCubeBitboard.cpp  # Advanced memory-optimized bitboard implementation
+│   ├── RubiksCube.h / .cpp           # 3D char[6][3][3] model (54B)
+│   └── RubiksCubeBitboard.h / .cpp   # 4-bit nibble bitboard model (32B)
 ├── Solver/
-│   ├── DFSSolver.h             # Depth-First Search Solver
-│   ├── BFSSolver.h             # Breadth-First Search Solver
-│   ├── IDDFSSolver.h           # Iterative Deepening DFS Solver
-│   └── IDAAstarSolver.h        # Flagship IDA* Solver with precomputed Pattern DB
-├── main.cpp                    # Primary execution controller and test bench harness
-└── README.md                   # Project milestones and performance documentation
+│   ├── MoveUtil.h                    # 18 HTM moves + canonical pruning
+│   ├── BFSSolver.h
+│   ├── DFSSolver.h
+│   ├── IDDFSSolver.h
+│   └── IDAAstarSolver.h              # Korf's IDA* + 4-bit Nibble Pattern DBs
+├── public/                           # 3D CSS cube + 2D net web UI
+├── server/                           # Express API + persistent C++ worker
+├── tests/
+│   └── test_solver.cpp               # Equivalence + BFS/IDDFS/IDA* benchmarks
+├── assets/
+│   └── rubiks_demo.png
+├── Dockerfile
+├── main.cpp                          # CLI (--algo, --scramble, --json, --worker)
+└── README.md
+```
+
+## Local Setup & Usage
+
+### 1. Build and Run the C++ CLI
+```bash
+g++ -std=c++14 -O2 -Wall -Wextra main.cpp Model/RubiksCube.cpp Model/RubiksCubeBitboard.cpp -o rubiks_solver
+./rubiks_solver --algo idastar --scramble "R U F R' D2 B' L U2"
+```
+
+### 2. Run C++ Unit & Benchmark Tests
+```bash
+g++ -std=c++14 -O2 tests/test_solver.cpp Model/RubiksCube.cpp Model/RubiksCubeBitboard.cpp -o test_solver
+./test_solver
+```
+
+### 3. Run the Interactive 3D Web App
+```bash
+cd server
+npm install
+npm test
+npm start
+```
+Open `http://localhost:3003` in your browser.
+
+## Deployment (Render Docker Free Tier)
+
+1. On [Render](https://dashboard.render.com), click **New + → Web Service** and connect `swathi-12-S/rubiks-cube-solver`.
+2. Choose **Docker** runtime (`Dockerfile` compiles `rubiks_solver` with `g++` and starts `node server/server.js` on port `7860`).
+3. Select **Free** instance type and deploy.
+
+## Known Limitations
+
+- The C++ worker builds and caches ~62 MB of Pattern Databases (`corner_d7.pdb` + `edge6_d6.pdb`) on first startup (~5–8s), so the very first solve right after a cold Render wake-up waits for warmup.
+- Depth caps in the web demo (`IDA* <= 13`, `IDDFS <= 7`, `BFS/DFS <= 6`) prevent memory exhaustion on free-tier containers.

@@ -95,9 +95,9 @@ RubiksCubeBitboard& RubiksCubeBitboard::f() {
     rotateFaceClockwise(FRONT);
     uint8_t t0 = getNibble(UP * 9 + 6), t1 = getNibble(UP * 9 + 7), t2 = getNibble(UP * 9 + 8);
     setNibble(UP * 9 + 6, getNibble(LEFT * 9 + 8));   setNibble(UP * 9 + 7, getNibble(LEFT * 9 + 5));   setNibble(UP * 9 + 8, getNibble(LEFT * 9 + 2));
-    setNibble(LEFT * 9 + 8, getNibble(DOWN * 9 + 0));  setNibble(LEFT * 9 + 5, getNibble(DOWN * 9 + 1));  setNibble(LEFT * 9 + 2, getNibble(DOWN * 9 + 2));
-    setNibble(DOWN * 9 + 0, getNibble(RIGHT * 9 + 0)); setNibble(DOWN * 9 + 1, getNibble(RIGHT * 9 + 1)); setNibble(DOWN * 9 + 2, getNibble(RIGHT * 9 + 2));
-    setNibble(RIGHT * 9 + 0, t0); setNibble(RIGHT * 9 + 1, t1); setNibble(RIGHT * 9 + 2, t2);
+    setNibble(LEFT * 9 + 8, getNibble(DOWN * 9 + 2));  setNibble(LEFT * 9 + 5, getNibble(DOWN * 9 + 1));  setNibble(LEFT * 9 + 2, getNibble(DOWN * 9 + 0));
+    setNibble(DOWN * 9 + 2, getNibble(RIGHT * 9 + 0)); setNibble(DOWN * 9 + 1, getNibble(RIGHT * 9 + 3)); setNibble(DOWN * 9 + 0, getNibble(RIGHT * 9 + 6));
+    setNibble(RIGHT * 9 + 0, t0); setNibble(RIGHT * 9 + 3, t1); setNibble(RIGHT * 9 + 6, t2);
     return *this;
 }
 
@@ -125,6 +125,22 @@ RubiksCubeBitboard& RubiksCubeBitboard::r2() { return r().r(); }
 RubiksCubeBitboard& RubiksCubeBitboard::l2() { return l().l(); }
 RubiksCubeBitboard& RubiksCubeBitboard::f2() { return f().f(); }
 RubiksCubeBitboard& RubiksCubeBitboard::b2() { return b().b(); }
+
+bool RubiksCubeBitboard::operator==(const RubiksCubeBitboard& other) const {
+    return bits[0] == other.bits[0] &&
+           bits[1] == other.bits[1] &&
+           bits[2] == other.bits[2] &&
+           bits[3] == other.bits[3];
+}
+
+std::string RubiksCubeBitboard::getStateString() const {
+    std::string state;
+    state.reserve(54);
+    for (int i = 0; i < 54; i++) {
+        state.push_back(COLOR_CHARS[getNibble(i)]);
+    }
+    return state;
+}
 
 void RubiksCubeBitboard::printCube() const {
     std::cout << "\n";

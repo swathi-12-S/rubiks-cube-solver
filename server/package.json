@@ -1,0 +1,13 @@
+{
+  "name": "rubiks-cube-solver-web",
+  "version": "1.0.0",
+  "description": "Web visualizer and Express API bridge connected to the C++ IDA* Rubik's Cube Solver.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/test_api.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

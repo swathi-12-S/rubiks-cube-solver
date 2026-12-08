@@ -20,10 +20,11 @@ public:
     // Helper functions
     void printCube() const;
     bool isSolved() const;
+    std::string getStateString() const;
+    char getColorChar(COLOR color) const;
 
     // Basic Face Turns (Clockwise)
     RubiksCube& u();
-    char getColorChar(COLOR color) const;
     RubiksCube& d();
     RubiksCube& r();
     RubiksCube& l();

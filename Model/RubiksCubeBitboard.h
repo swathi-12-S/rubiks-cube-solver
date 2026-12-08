@@ -20,9 +20,12 @@ public:
 
     // FIXED: Moved down to the public section so IDAAstarSolver can use it!
     uint8_t getNibble(int index) const;
+    uint64_t getWord(int bucket) const { return bits[bucket]; }
 
     bool isSolved() const;
+    std::string getStateString() const;
     void printCube() const;
+    bool operator==(const RubiksCubeBitboard& other) const;
 
     // Movement API (Clockwise)
     RubiksCubeBitboard& u();

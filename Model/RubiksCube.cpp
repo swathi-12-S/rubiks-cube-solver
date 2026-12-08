@@ -136,6 +136,24 @@ RubiksCube& RubiksCube::l2() { return l().l(); }
 RubiksCube& RubiksCube::f2() { return f().f(); }
 RubiksCube& RubiksCube::b2() { return b().b(); }
 
+char RubiksCube::getColorChar(COLOR color) const {
+    static const char colors[] = {'W', 'G', 'R', 'B', 'O', 'Y'};
+    return colors[static_cast<int>(color)];
+}
+
+std::string RubiksCube::getStateString() const {
+    std::string state;
+    state.reserve(54);
+    for (int i = 0; i < 6; i++) {
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                state.push_back(cube[i][r][c]);
+            }
+        }
+    }
+    return state;
+}
+
 // Simple ASCII Printer for debugging
 void RubiksCube::printCube() const {
     std::cout << "\n";

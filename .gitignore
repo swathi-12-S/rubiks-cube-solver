@@ -1,0 +1,8 @@
+*.exe
+*.o
+*.obj
+.pdb_cache/
+node_modules/
+server/node_modules/
+rubiks_solver
+test_solver

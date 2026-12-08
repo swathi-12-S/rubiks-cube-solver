@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rubik's Cube Solver · C++ IDA*</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="brand">Rubik's Cube <span class="accent">IDA*</span></span>
+      <span class="subtitle">C++ Nibble Bitboard (32B) · Pattern DB Heuristic Solver</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-secondary" id="toggleViewBtn" type="button">Show 2D Net</button>
+      <button class="btn btn-secondary" id="resetViewBtn" type="button">Reset Camera</button>
+      <button class="btn btn-danger" id="resetCubeBtn" type="button">Reset Solved</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Stage: Interactive 3D Cube + 2D Net + Playback -->
+    <section class="stage-panel">
+      <div class="stage-header">
+        <span class="status-pill" id="cubeStatusPill">Solved</span>
+        <span class="hint-text">Drag on cube to orbit 3D view</span>
+      </div>
+
+      <div class="cube-stage" id="cubeStage">
+        <div class="scene" id="scene">
+          <div class="cube3d" id="cube3d">
+            <div class="face face-u" data-face="0"></div>
+            <div class="face face-l" data-face="1"></div>
+            <div class="face face-f" data-face="2"></div>
+            <div class="face face-r" data-face="3"></div>
+            <div class="face face-b" data-face="4"></div>
+            <div class="face face-d" data-face="5"></div>
+          </div>
+        </div>
+
+        <div class="net-wrap hidden" id="netWrap">
+          <div class="net-grid" id="netGrid"></div>
+        </div>
+      </div>
+
+      <!-- Playback Bar -->
+      <div class="playback-bar">
+        <div class="playback-controls">
+          <button class="btn btn-small" id="prevStepBtn" type="button" disabled>Prev</button>
+          <button class="btn btn-primary btn-small" id="playPauseBtn" type="button" disabled>Play Solution</button>
+          <button class="btn btn-small" id="nextStepBtn" type="button" disabled>Next</button>
+        </div>
+        <span class="step-label" id="stepLabel">Step 0 / 0</span>
+      </div>
+    </section>
+
+    <!-- Right Control Panel -->
+    <aside class="control-panel">
+      <div class="card">
+        <h2>1. Scramble &amp; Manual Moves</h2>
+        <div class="scramble-row">
+          <label for="depthSlider">Depth: <strong id="depthValue">8</strong> moves</label>
+          <input id="depthSlider" type="range" min="1" max="13" value="8" />
+          <button class="btn btn-secondary" id="scrambleBtn" type="button">Scramble</button>
+        </div>
+
+        <div class="move-keypad" id="moveKeypad"></div>
+
+        <div class="sequence-box">
+          <span class="seq-label">Current Scramble History:</span>
+          <code id="scrambleDisplay">(none)</code>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Solve with C++ Engine</h2>
+        <div class="solve-controls">
+          <select id="algoSelect">
+            <option value="idastar">Korf's IDA* + Pattern DB (up to 13 moves)</option>
+            <option value="iddfs">IDDFS (up to 7 moves)</option>
+            <option value="bfs">BFS (up to 6 moves)</option>
+            <option value="dfs">DFS (up to 6 moves)</option>
+          </select>
+          <button class="btn btn-primary" id="solveBtn" type="button">Solve Cube</button>
+        </div>
+        <div class="error-banner hidden" id="errorBanner"></div>
+
+        <div class="solution-box">
+          <span class="seq-label">Solution Sequence:</span>
+          <div class="solution-chips" id="solutionChips">Run Solve to compute optimal moves from the C++ binary.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>3. Real C++ Execution Stats</h2>
+        <div class="stats-grid">
+          <div class="stat-item">
+            <span class="stat-label">Solve Time</span>
+            <span class="stat-val" id="statTime">—</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Nodes Explored</span>
+            <span class="stat-val" id="statNodes">—</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Solution Moves</span>
+            <span class="stat-val" id="statMoves">—</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">State Footprint</span>
+            <span class="stat-val" id="statMemory">32 B vs 54 B</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
