@@ -4,7 +4,7 @@ An object-oriented 3D Rubik's Cube simulator and multi-algorithm solver in **C++
 
 ## Live Demo
 
-- **Live Web Visualizer:** *(Pending Docker deployment on Render — instructions below)*
+- **Live Web Visualizer:** [https://rubiks-cube-solver-qizg.onrender.com/](https://rubiks-cube-solver-qizg.onrender.com/) *(Free Render instance may take ~30s to wake and warm Pattern DBs after inactivity)*
 
 ## Application Preview
 
